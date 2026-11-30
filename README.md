@@ -16,7 +16,9 @@
 ---
 
 ## 📖 TENTANG PROYEK
-Proyek ini mereplikasi mekanisme inti *Looting & Inventory Management* dari game battle royale **PUBG: Battlegrounds**. Sistem memodelkan bagaimana seorang *survivor* mengumpulkan perbekalan dari lantai tanah (*ground looting*), mengelola kapasitas ransel berdasarkan beban bobot (*weight capacity constraint*), memasang aksesoris pada senjata (*weapon attachments*), hingga mengonsumsi item medis untuk regenerasi *Health Points* (HP).
+Proyek ini mereplikasi mekanisme inti *Looting & Inventory Management* dari game battle royale **PUBG: Battlegrounds**. Sistem difokuskan sepenuhnya pada pengelolaan inventori dan struktur data: bagaimana seorang *survivor* mengumpulkan perbekalan dari lantai tanah (*ground looting*), mengelola kapasitas ransel berdasarkan beban bobot (*weight capacity constraint*), membuang item ke lantai (*drop*), serta memasang/mencopot aksesoris pada senjata (*weapon attachments*).
+
+Sesuai arahan revisi agar ruang lingkup tetap berfokus pada struktur data, fitur kalkulasi statistik tempur (*recoil*/*damage*) dan fitur konsumsi item medis (*heal HP*) tidak disertakan; item medis dan amunisi dikelola murni sebagai entitas *inventory* (bisa di-*loot* dan di-*drop* dengan validasi bobot tas).
 
 Proyek ini dibangun **100% menggunakan pointer manual dan alokasi memori dinamis (`malloc`/`free`)**, tanpa menggunakan pustaka kontainer instan bawaan bahasa C++ (*no STL containers: vector, list, queue, map*) sesuai dengan standar kurikulum mata kuliah Struktur Data.
 
@@ -71,10 +73,8 @@ Multi Linked List digunakan pada entitas:
    Senjata di PUBG memiliki jumlah slot modifikasi yang berbeda (Pistol/Shotgun 2 slot, Sniper 3 slot, Assault Rifle M416 memiliki 5 slot). Jika menggunakan array tetap (*fixed array*) di dalam struct senjata, banyak slot array kosong yang terbuang sia-sia di memori. Dengan Multi Linked List, node aksesoris anak **hanya dialokasikan ke heap memori ketika pemain benar-benar memasang aksesoris tersebut**.
 3. **Operasi Kaskade Otomatis (*Cascade Unequip / Drop Operation*)**:
    Ketika senjata primer dilepas atau dibuang ke tanah, sistem melakukan penelusuran (*traversal*) sepanjang rantai node anak `childMods` untuk mencopot semua attachment ke dalam tas (atau ke tanah jika tas penuh) secara otomatis dan aman sebelum memori senjata induk dibebaskan (`free`).
-4. **Sinergi Status Senjata Real-Time**:
-   Menghitung *recoil* akhir atau kapasitas peluru senjata dilakukan secara dinamis dengan menelusuri rantai anak:
-   - Pasang Compensator AR &rarr; *Recoil* senjata berkurang (-10).
-   - Pasang Extended Quickdraw Mag &rarr; Kapasitas magasin bertambah (+10 peluru).
+4. **Validasi Duplikasi Slot Attachment**:
+   Sebelum menyisipkan node anak baru ke senjata, sistem menelusuri rantai `childMods` untuk memastikan satu slot (misal `Scope` atau `Muzzle`) hanya diisi oleh satu aksesoris secara unik tanpa konflik.
 
 ---
 
@@ -122,15 +122,15 @@ Tubes_Strukdat_PUBG/
 | **`src/pubg_core.cpp`** | C++ | Mengimplementasikan seluruh fungsi operasi primitif linked list, alokasi memori manual (`malloc`/`free`), dan algoritma permainan (pengecekan kapasitas tas, transfer node antar-list, operasi kaskade, dan simulasi pertempuran). |
 | **`src/pubg_server.cpp`** | C++ | Membuka soket jaringan TCP port 8080/8085 menggunakan POSIX API. Berfungsi melayani aset web statis (HTML/CSS/JS) dan merespons endpoint JSON (`GET /api/state` dan `POST /api/action`). |
 | **`src/classic_c/boolean.h`** | C Header | Menyediakan definisi tipe data boolean standar (`boolean`, `true = 1`, `false = 0`) untuk keselarasan dengan silabus praktikum. |
-| **`src/classic_c/item.h`** | C Header | Mendefinisikan tipe bentukan dasar `Item` dengan atribut: `idItem`, `namaItem`, `kategori`, `weight`, `value`, dan `subType`. |
+| **`src/classic_c/item.h`** | C Header | Mendefinisikan tipe bentukan dasar `Item` dengan atribut: `idItem`, `namaItem`, `kategori`, `weight`, dan `subType`. |
 | **`src/classic_c/ground_list.h/.c`** | C | Berisi ADT Doubly Linked List murni: pembuatan list, alokasi node, pelepasan node $O(1)$, pencarian item, dan pencetakan list ke layar konsol. |
 | **`src/classic_c/weapon_mll.h/.c`** | C | Berisi ADT Multi Linked List murni: penambahan senjata primer, penyisipan mod anak ke slot spesifik, validasi duplikasi slot, dan pencopotan mod anak. |
-| **`src/classic_c/inventory.h/.c`** | C | Berisi logika mekanik game: `LootItem()`, `EquipAttachment()`, `UnequipAttachment()`, `DropItemToGround()`, `UseMedicalItem()`, dan `UnequipWeaponCascade()`. |
-| **`src/classic_c/ui.h/.c`** | C | Mengelola tata letak tampilan teks terminal, perenderan *health bar* dan *weight bar* dengan kode warna ANSI, serta pencetakan alamat pointer heksadesimal ke konsol. |
-| **`src/classic_c/main.c`** | C | Titik masuk (*entry point*) untuk aplikasi konsol terminal dengan menu interaktif bernomor 1–7 dan 0 untuk keluar. |
-| **`web/index.html`** | HTML5 | Kerangka antarmuka Web GUI bergaya PUBG: profil survivor, status bar HP/Weight dinamis, 3 kolom utama, panel *Live Memory Tracer*, dan terminal log. |
+| **`src/classic_c/inventory.h/.c`** | C | Berisi logika mekanik game: `LootItem()`, `EquipAttachment()`, `UnequipAttachment()`, `DropItemToGround()`, dan `UnequipWeaponCascade()`. |
+| **`src/classic_c/ui.h/.c`** | C | Mengelola tata letak tampilan teks terminal, perenderan *weight bar* dengan kode warna ANSI, serta pencetakan alamat pointer heksadesimal ke konsol. |
+| **`src/classic_c/main.c`** | C | Titik masuk (*entry point*) untuk aplikasi konsol terminal dengan menu interaktif bernomor 1–6 dan 0 untuk keluar. |
+| **`web/index.html`** | HTML5 | Kerangka antarmuka Web GUI bergaya PUBG: profil survivor, status bar kapasitas tas (Weight), 3 kolom utama, panel *Live Memory Tracer*, dan terminal log. |
 | **`web/style.css`** | CSS3 | Desain tema gelap militer (`#0a0d14`), aksen emas PUBG (`#ffb81c`), tipografi Google Fonts *Chakra Petch* & *JetBrains Mono*, serta efek glowing pada bar indikator. |
-| **`web/app.js`** | JavaScript | Mengelola komunikasi asinkronus ke server C++, memperbarui tampilan data secara reaktif, memicu aksi pemain (loot, attach, heal, drop, air drop), dan menggambar graf hubungan pointer memori. |
+| **`web/app.js`** | JavaScript | Mengelola komunikasi asinkronus ke server C++, memperbarui tampilan data secara reaktif, memicu aksi pemain (loot, attach, detach, drop, air drop), dan menggambar graf hubungan pointer memori. |
 
 ---
 
@@ -184,9 +184,8 @@ Setelah server berjalan, buka peramban web (*browser*) Anda pada URL:
 - **Looting**: Klik tombol **"⚡ Loot & Equip"** atau **"📥 Ambil (Loot)"** pada kolom *Ground Loot*.
 - **Modifikasi Senjata**: Klik tombol **"🔧 Pasang ke M416"** pada item aksesoris di dalam tas ransel.
 - **Copot Aksesoris**: Klik tombol **"Lepas"** pada slot attachment senjata.
-- **Konsumsi Medkit**: Klik tombol **"🩹 Konsumsi"** pada item medis untuk mengisi darah.
-- **Simulasi Hit**: Klik tombol **"💥 SIMULASI HIT (-25 HP)"** di bagian atas untuk mengurangi darah.
-- **Air Drop**: Klik tombol **"📦 AIR DROP LOOT"** untuk memanggil peti bantuan dengan senjata langka (*Groza, AWM*).
+- **Buang Barang**: Klik tombol **"🗑️ Buang (Drop)"** pada item di tas untuk mengembalikannya ke *Ground Loot*.
+- **Air Drop**: Klik tombol **"📦 AIR DROP LOOT"** untuk memanggil peti bantuan dengan item baru ke lantai.
 - **Inspeksi Heap Tracer**: Amati panel bawah *Live Memory Tracer* yang langsung memperbarui graf pointer setiap kali terjadi transaksi alokasi/dealokasi memori.
 
 ---
@@ -199,7 +198,7 @@ Jika Anda ingin mendemokan versi konsol teks murni sesuai Bab VI Dokumen Peranca
 # Atau cukup ketik:
 # make run-cli
 ```
-Antarmuka konsol terminal interaktif akan muncul dengan menu pilihan aksi 1–7 dan visualisasi *ANSI Health/Weight Bar* serta *Live Memory Tracer*.
+Antarmuka konsol terminal interaktif akan muncul dengan menu pilihan aksi 1–6 dan visualisasi *ANSI Weight Bar* serta *Live Memory Tracer*.
 
 ---
 

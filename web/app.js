@@ -195,15 +195,9 @@ function renderBagItems(items, equippedWeapons) {
     const tagClass = getTagClass(item.kategori);
     let actionsHtml = "";
 
-    if (item.kategori === "Medical") {
-      actionsHtml += `
-        <button class="action-btn action-btn-heal" onclick="executeAction({action: 'use_med', idItem: ${item.idItem}})">
-          🩹 Konsumsi (+${item.value} HP)
-        </button>
-      `;
-    } else if (item.kategori === "Attachment") {
+    if (item.kategori === "Attachment") {
       // Build options for each equipped weapon
-      equippedWeapons.forEach((wep, idx) => {
+      equippedWeapons.forEach((wep) => {
         actionsHtml += `
           <button class="action-btn" onclick="executeAction({action: 'equip_mod', idWeapon: ${wep.idItem}, idItem: ${item.idItem}})">
             🔧 Pasang ke ${escapeHtml(wep.namaItem)}
@@ -236,7 +230,7 @@ function renderBagItems(items, equippedWeapons) {
           <span class="badge-tag ${tagClass}">${escapeHtml(item.kategori)}</span>
         </div>
         <div class="item-meta">
-          <span>Bobot: <strong>${item.weight} WT</strong> | Efek: ${getItemEffectText(item)}</span>
+          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemEffectText(item)}</span>
           <span class="hex-addr" title="Heap Address Node di Doubly Linked List">${item.nodeAddress}</span>
         </div>
         <div class="item-actions">
@@ -284,6 +278,7 @@ function renderEquippedWeapons(weapons) {
           `).join("")
         : `<div class="empty-slot" style="padding: 0.4rem 0;">Belum ada attachment terpasang di senjata ini.</div>`;
 
+      const modCount = wep.childMods ? wep.childMods.length : 0;
       html += `
         <div class="weapon-slot-card active-weapon">
           <div class="weapon-header">
@@ -296,9 +291,9 @@ function renderEquippedWeapons(weapons) {
           </div>
 
           <div class="weapon-stats">
-            <div class="stat-item">Dmg: <span class="stat-highlight">${wep.damage}</span></div>
-            <div class="stat-item">Recoil: <span class="stat-highlight">${wep.currentRecoil}</span></div>
-            <div class="stat-item">Mag: <span class="stat-highlight">${wep.currentMagSize} Rds</span></div>
+            <div class="stat-item">ID: <span class="stat-highlight">${wep.idItem}</span></div>
+            <div class="stat-item">Bobot: <span class="stat-highlight">${wep.weight} WT</span></div>
+            <div class="stat-item">Attachment: <span class="stat-highlight">${modCount} Terpasang</span></div>
           </div>
 
           <div class="child-mods-container">
@@ -365,7 +360,8 @@ function renderMemoryTracer(state) {
   } else {
     state.equippedWeapons.forEach((wep, idx) => {
       const nextWepPtr = wep.nextAddress && wep.nextAddress !== "NULL" ? wep.nextAddress.substring(0, 10) : "NULL";
-      mllText += `[PARENT WEAPON ${idx + 1}: ${wep.nodeAddress}] ${wep.namaItem} [${wep.subType}] (Base Dmg: ${wep.damage} | Recoil: ${wep.currentRecoil} | Mag: ${wep.currentMagSize})\n`;
+      const modCount = wep.childMods ? wep.childMods.length : 0;
+      mllText += `[PARENT WEAPON ${idx + 1}: ${wep.nodeAddress}] ${wep.namaItem} [${wep.subType}] (Bobot: ${wep.weight} WT | Child Mods: ${modCount})\n`;
       mllText += ` │  Pointer Relasi: childMods ──► ${wep.childMods && wep.childMods.length > 0 ? wep.childMods[0].nodeAddress : "NULL"} | next ──► ${nextWepPtr}\n`;
       
       if (wep.childMods && wep.childMods.length > 0) {
@@ -426,15 +422,10 @@ function getItemIcon(kat, sub) {
 }
 
 function getItemEffectText(item) {
-  if (item.kategori === "Weapon") return `Base Dmg: ${item.value}`;
-  if (item.kategori === "Attachment") {
-    if (item.subType === "Scope") return `Zoom ${item.value}x`;
-    if (item.subType === "Muzzle" || item.subType === "Grip") return `Recoil -${item.value}%`;
-    if (item.subType === "Magazine") return `+${item.value} Peluru`;
-    return `Mod ${item.subType}`;
-  }
-  if (item.kategori === "Medical") return `Heal +${item.value} HP`;
-  if (item.kategori === "Ammo") return `${item.value} Butir`;
+  if (item.kategori === "Weapon") return `Tipe: ${item.subType}`;
+  if (item.kategori === "Attachment") return `Slot Mod: ${item.subType}`;
+  if (item.kategori === "Medical") return `Item Medis (Tas)`;
+  if (item.kategori === "Ammo") return `Amunisi`;
   return "-";
 }
 
