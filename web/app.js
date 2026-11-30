@@ -1,42 +1,43 @@
-// PUBG Inventory Manager - Frontend Controller
+// PUBG Inventory & Looting Manager - Frontend Controller
 let g_state = null;
-let g_apiBase = ""; // Akan diatur secara dinamis
+let g_apiBase = "";
+let g_groundReverse = false;
+let g_clearedLogCount = 0;
+let g_activeTab = "tab-all";
+let g_isActionPending = false;
 
-// Temukan endpoint backend C++ secara cerdas
 async function resolveApiBase() {
   const currentPort = window.location.port;
-  // Jika dibuka langsung dari port server C++ (8080 atau 8085)
   if (currentPort === "8080" || currentPort === "8085") {
     g_apiBase = "";
     return;
   }
 
-  // Jika dibuka melalui VS Code 'Go Live' (Live Server port 5500, dsb.)
   const candidatePorts = ["8080", "8085"];
   for (const p of candidatePorts) {
     try {
       const res = await fetch(`http://localhost:${p}/api/state`, { method: "GET" });
       if (res.ok) {
         g_apiBase = `http://localhost:${p}`;
-        console.log(`[CONNECT] Terhubung ke Backend C++ di port ${p}`);
         return;
       }
     } catch (e) {
-      // Coba port berikutnya
+      // Lanjut cek kandidat port berikutnya
     }
   }
-
-  // Fallback default
   g_apiBase = "http://localhost:8080";
 }
 
-// Initialize
 document.addEventListener("DOMContentLoaded", async () => {
   setupEventListeners();
+  setupTabs();
   await resolveApiBase();
   await loadState();
-  // Poll state periodically for real-time reactivity
-  setInterval(loadState, 2500);
+  setInterval(() => {
+    if (!g_isActionPending) {
+      loadState();
+    }
+  }, 3000);
 });
 
 function setupEventListeners() {
@@ -44,69 +45,189 @@ function setupEventListeners() {
     executeAction({ action: "spawn_loot" });
   });
 
-  document.getElementById("btn-reset").addEventListener("click", () => {
-    executeAction({ action: "reset" });
+  document.getElementById("btn-reset").addEventListener("click", async () => {
+    g_clearedLogCount = 0;
+    g_groundReverse = false;
+    const orderBtn = document.getElementById("btn-ground-order");
+    if (orderBtn) {
+      orderBtn.setAttribute("aria-pressed", "false");
+      orderBtn.textContent = "Urutan: Head ke Tail";
+    }
+    await executeAction({ action: "reset" });
+    ["ground-items-list", "bag-items-list", "weapons-list"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.scrollTop = 0;
+    });
   });
 
   document.getElementById("backpack-select").addEventListener("change", (e) => {
-    executeAction({ action: "set_backpack", level: parseInt(e.target.value) });
+    executeAction({ action: "set_backpack", level: parseInt(e.target.value, 10) });
+  });
+
+  document.getElementById("btn-ground-order").addEventListener("click", (e) => {
+    g_groundReverse = !g_groundReverse;
+    const btn = e.currentTarget;
+    btn.setAttribute("aria-pressed", String(g_groundReverse));
+    btn.textContent = g_groundReverse ? "Urutan: Tail ke Head" : "Urutan: Head ke Tail";
+    if (g_state) {
+      renderGroundItems(g_state.groundItems, g_state.equippedWeapons);
+      renderMemoryTracer(g_state);
+    }
   });
 
   document.getElementById("btn-clear-log").addEventListener("click", () => {
-    document.getElementById("terminal-log").innerHTML = "";
+    if (g_state && Array.isArray(g_state.logs)) {
+      g_clearedLogCount = g_state.logs.length;
+      renderLogs(g_state.logs);
+    }
   });
+
+  document.getElementById("btn-retry-conn").addEventListener("click", async () => {
+    await resolveApiBase();
+    await loadState();
+  });
+
+  document.getElementById("btn-close-feedback").addEventListener("click", hideFeedback);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const fb = document.getElementById("action-feedback");
+      if (fb && !fb.hidden) {
+        hideFeedback();
+      }
+    }
+  });
+}
+
+function setupTabs() {
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => activateTab(tab.id));
+    tab.addEventListener("keydown", (e) => {
+      let nextIdx = -1;
+      if (e.key === "ArrowRight") nextIdx = (index + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") nextIdx = (index - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = tabs.length - 1;
+
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        tabs[nextIdx].focus();
+        activateTab(tabs[nextIdx].id);
+      }
+    });
+  });
+}
+
+function activateTab(tabId) {
+  g_activeTab = tabId;
+  const tabs = document.querySelectorAll('[role="tab"]');
+  tabs.forEach((tab) => {
+    const selected = tab.id === tabId;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.setAttribute("tabindex", selected ? "0" : "-1");
+  });
+
+  const panelDll = document.getElementById("panel-dll");
+  const panelMll = document.getElementById("panel-mll");
+
+  if (tabId === "tab-all") {
+    panelDll.hidden = false;
+    panelMll.hidden = false;
+  } else if (tabId === "tab-dll") {
+    panelDll.hidden = false;
+    panelMll.hidden = true;
+  } else if (tabId === "tab-mll") {
+    panelDll.hidden = true;
+    panelMll.hidden = false;
+  }
+}
+
+function showFeedback(success, message) {
+  const box = document.getElementById("action-feedback");
+  const badge = document.getElementById("feedback-badge");
+  const text = document.getElementById("feedback-text");
+  if (!box || !badge || !text) return;
+
+  box.classList.remove("alert-success", "alert-error");
+  if (success) {
+    box.classList.add("alert-success");
+    badge.textContent = "BERHASIL";
+  } else {
+    box.classList.add("alert-error");
+    badge.textContent = "DITOLAK";
+  }
+  text.textContent = message;
+  box.hidden = false;
+}
+
+function hideFeedback() {
+  const box = document.getElementById("action-feedback");
+  if (box) box.hidden = true;
+}
+
+function setConnectionError(isError) {
+  const banner = document.getElementById("connection-banner");
+  if (!banner) return;
+  banner.hidden = !isError;
 }
 
 async function loadState() {
   try {
     const res = await fetch(`${g_apiBase}/api/state`);
-    if (!res.ok) throw new Error("Gagal mengambil state dari server C++");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     g_state = await res.json();
-    
-    // Sembunyikan banner peringatan jika terhubung
-    const banner = document.getElementById("connection-banner");
-    if (banner) banner.style.display = "none";
-
+    setConnectionError(false);
     renderAll(g_state);
   } catch (err) {
-    console.warn("Gagal terhubung ke server C++:", err);
-    // Tampilkan banner panduan jika tidak bisa konek
-    const banner = document.getElementById("connection-banner");
-    if (banner) banner.style.display = "flex";
+    setConnectionError(true);
+    if (!g_state) {
+      renderConnectionErrorStates();
+    }
   }
 }
 
+function renderConnectionErrorStates() {
+  const errHtml = `
+    <div class="state-box">
+      <strong>Koneksi ke server C++ gagal</strong>
+      Jalankan <code>./pubg_gui</code> atau <code>make run</code> di Terminal, lalu tekan Hubungkan Ulang.
+    </div>
+  `;
+  document.getElementById("ground-items-list").innerHTML = errHtml;
+  document.getElementById("bag-items-list").innerHTML = errHtml;
+  document.getElementById("weapons-list").innerHTML = errHtml;
+  document.getElementById("dll-tracer-display").innerHTML = errHtml;
+  document.getElementById("mll-tracer-display").innerHTML = errHtml;
+  document.getElementById("audit-log-list").innerHTML = `<li class="state-box">Menunggu koneksi backend C++...</li>`;
+}
+
 async function executeAction(params) {
+  g_isActionPending = true;
   try {
     const urlParams = new URLSearchParams(params).toString();
-    const res = await fetch(`${g_apiBase}/api/action`, {
+    let res = await fetch(`${g_apiBase}/api/action`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: urlParams
     });
-    if (!res.ok) throw new Error("Aksi gagal dieksekusi");
+
+    if (!res.ok) {
+      res = await fetch(`${g_apiBase}/api/action?${urlParams}`);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
     const result = await res.json();
-    // Sembunyikan banner jika aksi sukses
-    const banner = document.getElementById("connection-banner");
-    if (banner) banner.style.display = "none";
-    // Refresh state immediately after action
+    setConnectionError(false);
+    if (result && result.message) {
+      showFeedback(Boolean(result.success), result.message);
+    }
     await loadState();
   } catch (err) {
-    console.error("Gagal menjalankan aksi via POST, mencoba fallback GET:", err);
-    try {
-      const urlParams = new URLSearchParams(params).toString();
-      const resFallback = await fetch(`${g_apiBase}/api/action?${urlParams}`);
-      if (resFallback.ok) {
-        const banner = document.getElementById("connection-banner");
-        if (banner) banner.style.display = "none";
-        await loadState();
-        return;
-      }
-    } catch (e) {
-      console.error("Fallback gagal:", e);
-    }
-    const banner = document.getElementById("connection-banner");
-    if (banner) banner.style.display = "flex";
+    setConnectionError(true);
+    showFeedback(false, "Gagal mengirim perintah ke server C++. Periksa apakah ./pubg_gui masih berjalan.");
+  } finally {
+    g_isActionPending = false;
   }
 }
 
@@ -123,60 +244,79 @@ function renderPlayerHUD(player) {
   document.getElementById("player-name").textContent = player.name;
   const summaryEl = document.getElementById("profile-summary");
   if (summaryEl) {
-    summaryEl.textContent = `Senjata: ${player.weaponCount}/2 • Tas: ${player.bagCount} Item • Lantai: ${player.groundCount} Item`;
+    summaryEl.textContent = `Senjata: ${player.weaponCount}/2 | Tas: ${player.bagCount} item | Lantai: ${player.groundCount} item`;
   }
 
-  // Weight Bar
-  const wtPercent = Math.min(100, (player.currentWeight / player.maxWeight) * 100);
+  const wtPercent = player.maxWeight > 0
+    ? Math.min(100, (player.currentWeight / player.maxWeight) * 100)
+    : 0;
   const wtBar = document.getElementById("weight-bar");
+  const track = document.getElementById("weight-progress");
   wtBar.style.width = `${wtPercent}%`;
-  document.getElementById("weight-value").textContent = `${player.currentWeight} / ${player.maxWeight} WT`;
-  
-  const sisa = player.maxWeight - player.currentWeight;
-  document.getElementById("weight-sisa").textContent = `Sisa Ruang: ${sisa} WT • Validasi bobot aktif (O(1) Check)`;
 
-  wtBar.classList.remove("warning", "danger");
-  if (wtPercent >= 90) {
-    wtBar.classList.add("danger");
-  } else if (wtPercent >= 70) {
-    wtBar.classList.add("warning");
+  if (track) {
+    track.setAttribute("aria-valuemax", String(player.maxWeight));
+    track.setAttribute("aria-valuenow", String(player.currentWeight));
   }
 
-  // Backpack select sync
+  document.getElementById("weight-value").textContent = `${player.currentWeight} / ${player.maxWeight} WT`;
+
+  const sisa = player.maxWeight - player.currentWeight;
+  document.getElementById("weight-sisa").textContent = `Sisa ruang: ${sisa} WT (validasi kapasitas O(1) aktif)`;
+
+  const statusLabel = document.getElementById("weight-status-label");
+  wtBar.classList.remove("is-warning", "is-danger");
+  if (wtPercent >= 90) {
+    wtBar.classList.add("is-danger");
+    if (statusLabel) statusLabel.textContent = "Hampir Penuh";
+  } else if (wtPercent >= 70) {
+    wtBar.classList.add("is-warning");
+    if (statusLabel) statusLabel.textContent = "Sedang";
+  } else {
+    if (statusLabel) statusLabel.textContent = "Longgar";
+  }
+
   const select = document.getElementById("backpack-select");
-  if (select.value != player.backpackLevel) {
-    select.value = player.backpackLevel;
+  if (String(select.value) !== String(player.backpackLevel)) {
+    select.value = String(player.backpackLevel);
   }
 }
 
 function renderGroundItems(items, equippedWeapons) {
   const container = document.getElementById("ground-items-list");
   if (!items || items.length === 0) {
-    container.innerHTML = `<div class="empty-slot">Tidak ada item di sekitar tanah (Ground kosong).</div>`;
+    container.innerHTML = `
+      <div class="state-box">
+        <strong>Area ground loot kosong</strong>
+        Gunakan tombol Panggil Air Drop di atas atau buang item dari tas untuk memunculkan barang di lantai.
+      </div>
+    `;
     return;
   }
 
-  container.innerHTML = items.map(item => {
-    const tagClass = getTagClass(item.kategori);
+  const ordered = g_groundReverse ? [...items].reverse() : items;
+
+  container.innerHTML = ordered.map((item) => {
     const isWep = item.kategori === "Weapon";
-    const canDirectEquip = isWep && (equippedWeapons.length < 2);
+    const canDirectEquip = isWep && equippedWeapons.length < 2;
+    const catClass = isWep ? "cat-weapon" : "";
 
     return `
       <div class="item-card">
         <div class="item-top">
-          <div class="item-title">
-            <span>${getItemIcon(item.kategori, item.subType)}</span>
-            <span>${escapeHtml(item.namaItem)}</span>
+          <div class="item-name-group">
+            <span class="item-name">${escapeHtml(item.namaItem)}</span>
+            <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
           </div>
-          <span class="badge-tag ${tagClass}">${escapeHtml(item.kategori)}</span>
+          <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
         </div>
         <div class="item-meta">
-          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemEffectText(item)}</span>
-          <span class="hex-addr" title="Alamat pointer Node di Heap Memori">${item.nodeAddress}</span>
+          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
+          <span>ID: ${item.idItem}</span>
         </div>
         <div class="item-actions">
-          <button class="action-btn" onclick="executeAction({action: 'loot', idItem: ${item.idItem}})">
-            ${canDirectEquip ? "⚡ Loot & Equip Senjata" : "📥 Ambil (Loot)"}
+          <button type="button" class="btn btn-small ${canDirectEquip ? "btn-primary" : ""}" onclick="executeAction({action: 'loot', idItem: ${item.idItem}})">
+            ${canDirectEquip ? "Loot dan Equip ke Slot" : "Ambil ke Tas"}
           </button>
         </div>
       </div>
@@ -187,51 +327,62 @@ function renderGroundItems(items, equippedWeapons) {
 function renderBagItems(items, equippedWeapons) {
   const container = document.getElementById("bag-items-list");
   if (!items || items.length === 0) {
-    container.innerHTML = `<div class="empty-slot">Tas ransel kosong. Ambil barang dari ground loot!</div>`;
+    container.innerHTML = `
+      <div class="state-box">
+        <strong>Tas ransel masih kosong</strong>
+        Ambil item dari kolom Ground Loot di sebelah kiri untuk mulai mengisi kapasitas tas.
+      </div>
+    `;
     return;
   }
 
-  container.innerHTML = items.map(item => {
-    const tagClass = getTagClass(item.kategori);
+  container.innerHTML = items.map((item) => {
+    const isWep = item.kategori === "Weapon";
+    const catClass = isWep ? "cat-weapon" : "";
     let actionsHtml = "";
 
     if (item.kategori === "Attachment") {
-      // Build options for each equipped weapon
-      equippedWeapons.forEach((wep) => {
-        actionsHtml += `
-          <button class="action-btn" onclick="executeAction({action: 'equip_mod', idWeapon: ${wep.idItem}, idItem: ${item.idItem}})">
-            🔧 Pasang ke ${escapeHtml(wep.namaItem)}
-          </button>
-        `;
-      });
-    } else if (item.kategori === "Weapon") {
+      if (equippedWeapons.length === 0) {
+        actionsHtml += `<button type="button" class="btn btn-small" disabled title="Pasang senjata primer terlebih dahulu">Pasang Mod (Butuh Senjata)</button>`;
+      } else {
+        equippedWeapons.forEach((wep) => {
+          actionsHtml += `
+            <button type="button" class="btn btn-small" onclick="executeAction({action: 'equip_mod', idWeapon: ${wep.idItem}, idItem: ${item.idItem}})">
+              Pasang ke ${escapeHtml(wep.namaItem)}
+            </button>
+          `;
+        });
+      }
+    } else if (isWep) {
       if (equippedWeapons.length < 2) {
         actionsHtml += `
-          <button class="action-btn" onclick="executeAction({action: 'equip_weapon', idWeapon: ${item.idItem}})">
-            🔫 Equip Senjata
+          <button type="button" class="btn btn-small btn-primary" onclick="executeAction({action: 'equip_weapon', idWeapon: ${item.idItem}})">
+            Equip ke Slot Senjata
           </button>
         `;
+      } else {
+        actionsHtml += `<button type="button" class="btn btn-small" disabled title="Kedua slot senjata sudah terisi">Slot Senjata Penuh</button>`;
       }
     }
 
     actionsHtml += `
-      <button class="action-btn action-btn-danger" onclick="executeAction({action: 'drop', idItem: ${item.idItem}})">
-        🗑️ Buang (Drop)
+      <button type="button" class="btn btn-small btn-danger" onclick="executeAction({action: 'drop', idItem: ${item.idItem}})">
+        Buang ke Lantai
       </button>
     `;
 
     return `
       <div class="item-card">
         <div class="item-top">
-          <div class="item-title">
-            <span>${getItemIcon(item.kategori, item.subType)}</span>
-            <span>${escapeHtml(item.namaItem)}</span>
+          <div class="item-name-group">
+            <span class="item-name">${escapeHtml(item.namaItem)}</span>
+            <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
           </div>
-          <span class="badge-tag ${tagClass}">${escapeHtml(item.kategori)}</span>
+          <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
         </div>
         <div class="item-meta">
-          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemEffectText(item)}</span>
-          <span class="hex-addr" title="Heap Address Node di Doubly Linked List">${item.nodeAddress}</span>
+          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
+          <span>ID: ${item.idItem}</span>
         </div>
         <div class="item-actions">
           ${actionsHtml}
@@ -252,60 +403,60 @@ function renderEquippedWeapons(weapons) {
       html += `
         <div class="weapon-slot-card">
           <div class="weapon-header">
-            <span class="badge-tag tag-ammo">SLOT SENJATA ${slot}</span>
-            <span class="sub-tag">Belum ada senjata terpasang</span>
+            <div class="weapon-title-group">
+              <span class="slot-marker is-empty">SLOT ${slot}</span>
+              <span class="weapon-name">Kosong</span>
+            </div>
           </div>
-          <div class="empty-slot">
-            Kosong. Ambil senjata primer (M416, Kar98k, dsb.) dari ground loot.
+          <div class="state-box">
+            Belum ada senjata terpasang. Ambil senjata dari Ground Loot atau Tas untuk mengisi slot ini.
           </div>
         </div>
       `;
     } else {
-      const childModsHtml = wep.childMods && wep.childMods.length > 0
-        ? wep.childMods.map(mod => `
+      const modCount = wep.childMods ? wep.childMods.length : 0;
+      const childModsHtml = modCount > 0
+        ? wep.childMods.map((mod) => `
             <div class="mod-row">
-              <div class="mod-left">
-                <span class="slot-badge">[${escapeHtml(mod.slotType)}]</span>
+              <div class="mod-info">
+                <span class="mod-slot-label">[${escapeHtml(mod.slotType)}]</span>
                 <span>${escapeHtml(mod.namaItem)}</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span class="hex-addr" style="font-size: 0.65rem;" title="Alamat Node Anak">${mod.nodeAddress}</span>
-                <button class="detach-btn" onclick="executeAction({action: 'unequip_mod', idWeapon: ${wep.idItem}, slotType: '${mod.slotType}'})">
-                  Lepas
+              <div class="mod-controls">
+                <span class="hex-addr" title="Alamat Child NodeAttachment">${escapeHtml(mod.nodeAddress)}</span>
+                <button type="button" class="btn btn-tiny btn-danger" onclick="executeAction({action: 'unequip_mod', idWeapon: ${wep.idItem}, slotType: '${escapeHtml(mod.slotType)}'})">
+                  Lepas Mod
                 </button>
               </div>
             </div>
           `).join("")
-        : `<div class="empty-slot" style="padding: 0.4rem 0;">Belum ada attachment terpasang di senjata ini.</div>`;
+        : `<div class="state-box">Belum ada attachment terpasang pada senjata ini.</div>`;
 
-      const modCount = wep.childMods ? wep.childMods.length : 0;
       html += `
-        <div class="weapon-slot-card active-weapon">
+        <div class="weapon-slot-card is-occupied">
           <div class="weapon-header">
-            <div class="weapon-title">
-              <span class="badge-tag tag-weapon">SLOT ${slot}</span>
+            <div class="weapon-title-group">
+              <span class="slot-marker">SLOT ${slot}</span>
               <span class="weapon-name">${escapeHtml(wep.namaItem)}</span>
-              <span class="badge-tag tag-ammo">${escapeHtml(wep.subType)}</span>
+              <span class="cat-badge">${escapeHtml(wep.subType)}</span>
             </div>
-            <span class="hex-addr" title="Parent Node Address (Multi Linked List)">Parent: ${wep.nodeAddress}</span>
+            <span class="hex-addr" title="Alamat Parent NodeWeapon">Parent: ${escapeHtml(wep.nodeAddress)}</span>
           </div>
 
-          <div class="weapon-stats">
-            <div class="stat-item">ID: <span class="stat-highlight">${wep.idItem}</span></div>
-            <div class="stat-item">Bobot: <span class="stat-highlight">${wep.weight} WT</span></div>
-            <div class="stat-item">Attachment: <span class="stat-highlight">${modCount} Terpasang</span></div>
+          <div class="weapon-info-bar">
+            <span>ID: <strong>${wep.idItem}</strong></span>
+            <span>Bobot: <strong>${wep.weight} WT</strong></span>
+            <span>Child Mod: <strong>${modCount} terpasang</strong></span>
           </div>
 
-          <div class="child-mods-container">
-            <div class="child-mods-label">ATTACHMENTS TERPASANG (CHILD MODS)</div>
+          <div class="child-mods-box">
+            <div class="child-mods-title">Daftar Child Attachment (Multi Linked List)</div>
             ${childModsHtml}
           </div>
 
-          <div class="item-actions">
-            <button class="action-btn action-btn-danger" style="width: 100%;" onclick="executeAction({action: 'unequip_weapon', idWeapon: ${wep.idItem}})">
-              🔄 Lepas Senjata (Cascade Unequip Mods)
-            </button>
-          </div>
+          <button type="button" class="btn btn-small btn-danger" onclick="executeAction({action: 'unequip_weapon', idWeapon: ${wep.idItem}})">
+            Lepas Senjata (Cascade Unequip Mods)
+          </button>
         </div>
       `;
     }
@@ -314,122 +465,137 @@ function renderEquippedWeapons(weapons) {
   container.innerHTML = html;
 }
 
-function renderMemoryTracer(state) {
-  // 1. DLL Ground Loot & Bag Items (Panel Atas)
-  const dllTracer = document.getElementById("dll-tracer-display");
-  let dllText = "--- [DOUBLY LINKED LIST: GROUND LOOT (AREA SEKITAR)] ---\n";
-  if (!state.groundItems || state.groundItems.length === 0) {
-    dllText += "NULL\n";
-  } else {
-    dllText += "NULL <== ";
-    state.groundItems.slice(0, 5).forEach((g, idx) => {
-      dllText += `[${g.nodeAddress.substring(0, 10)}: ${g.namaItem}]`;
-      if (idx + 1 < Math.min(state.groundItems.length, 5)) {
-        dllText += " <===> ";
-      }
-    });
-    if (state.groundItems.length > 5) {
-      dllText += ` <===> ... (+${state.groundItems.length - 5} node lainnya)`;
-    }
-    dllText += " ==> NULL\n";
+function renderDllChain(title, items, reverse) {
+  const ordered = reverse ? [...items].reverse() : items;
+  if (!ordered || ordered.length === 0) {
+    return `
+      <div>
+        <div class="dll-group-label">${escapeHtml(title)}</div>
+        <div class="state-box">List kosong (first = NULL, last = NULL). Tambahkan item agar node heap dialokasikan.</div>
+      </div>
+    `;
   }
 
-  dllText += "\n--- [DOUBLY LINKED LIST: BAG INVENTORY (ISI TAS RANSEL)] ---\n";
-  if (!state.bagItems || state.bagItems.length === 0) {
-    dllText += "NULL\n";
-  } else {
-    dllText += "NULL <== ";
-    state.bagItems.slice(0, 5).forEach((b, idx) => {
-      dllText += `[${b.nodeAddress.substring(0, 10)}: ${b.namaItem}]`;
-      if (idx + 1 < Math.min(state.bagItems.length, 5)) {
-        dllText += " <===> ";
-      }
-    });
-    if (state.bagItems.length > 5) {
-      dllText += ` <===> ... (+${state.bagItems.length - 5} node lainnya)`;
-    }
-    dllText += " ==> NULL\n";
-  }
-  dllTracer.textContent = dllText;
+  const arrow = reverse ? "&larr; prev / next &rarr;" : "&harr;";
+  const nodesHtml = ordered.map((node, idx) => {
+    const connector = idx + 1 < ordered.length ? `<span class="dll-arrow" aria-hidden="true">${arrow}</span>` : "";
+    return `
+      <div class="dll-node-box">
+        <div class="dll-node-title">${escapeHtml(node.namaItem)}</div>
+        <div class="dll-node-ptrs">
+          <span>addr: <strong class="hex-addr">${escapeHtml(node.nodeAddress)}</strong></span>
+          <span>prev: ${escapeHtml(node.prevAddress)}</span>
+          <span>next: ${escapeHtml(node.nextAddress)}</span>
+        </div>
+      </div>
+      ${connector}
+    `;
+  }).join("");
 
-  // 2. MLL Weapon-Attachment Hierarchy (Panel Bawah)
-  const mllTracer = document.getElementById("mll-tracer-display");
-  let mllText = "--- [MULTI LINKED LIST: HIERARKI SENJATA INDUK (PARENT) & ATTACHMENT ANAK (CHILD)] ---\n";
-  if (!state.equippedWeapons || state.equippedWeapons.length === 0) {
-    mllText += "ListWeapon.first ──► NULL (Belum ada senjata terpasang)\n";
-  } else {
-    state.equippedWeapons.forEach((wep, idx) => {
-      const nextWepPtr = wep.nextAddress && wep.nextAddress !== "NULL" ? wep.nextAddress.substring(0, 10) : "NULL";
-      const modCount = wep.childMods ? wep.childMods.length : 0;
-      mllText += `[PARENT WEAPON ${idx + 1}: ${wep.nodeAddress}] ${wep.namaItem} [${wep.subType}] (Bobot: ${wep.weight} WT | Child Mods: ${modCount})\n`;
-      mllText += ` │  Pointer Relasi: childMods ──► ${wep.childMods && wep.childMods.length > 0 ? wep.childMods[0].nodeAddress : "NULL"} | next ──► ${nextWepPtr}\n`;
-      
-      if (wep.childMods && wep.childMods.length > 0) {
-        wep.childMods.forEach((mod, mIdx) => {
-          const isLast = (mIdx + 1 === wep.childMods.length);
-          const branch = isLast ? " └──►" : " ├──►";
-          const nextModPtr = mod.nextAddress && mod.nextAddress !== "NULL" ? mod.nextAddress : "NULL";
-          mllText += `${branch} [CHILD MOD ${mIdx + 1}: ${mod.nodeAddress}] Slot [${mod.slotType.padEnd(8)}] : ${mod.namaItem.padEnd(24)} (next ──► ${nextModPtr})\n`;
-        });
-      } else {
-        mllText += ` └──► (Child List: NULL - Belum ada attachment terpasang)\n`;
-      }
-
-      if (idx + 1 < state.equippedWeapons.length) {
-        mllText += ` │\n ▼ (next weapon pointer)\n`;
-      } else {
-        mllText += ` │\n ▼ (next weapon pointer)\nNULL\n`;
-      }
-    });
-  }
-  mllTracer.textContent = mllText;
+  return `
+    <div>
+      <div class="dll-group-label">${escapeHtml(title)} (${ordered.length} node aktif${reverse ? ", urutan mundur dari Tail ke Head" : ""})</div>
+      <div class="dll-chain-scroll" role="region" aria-label="${escapeHtml(title)}" tabindex="0">
+        <span class="dll-null-pill">NULL</span>
+        <span class="dll-arrow" aria-hidden="true">&larr;</span>
+        ${nodesHtml}
+        <span class="dll-arrow" aria-hidden="true">&rarr;</span>
+        <span class="dll-null-pill">NULL</span>
+      </div>
+    </div>
+  `;
 }
 
-function renderLogs(logs) {
-  const container = document.getElementById("terminal-log");
-  if (!logs) return;
+function renderMemoryTracer(state) {
+  const dllContainer = document.getElementById("dll-tracer-display");
+  dllContainer.innerHTML =
+    renderDllChain("1. Ground Loot (Lantai)", state.groundItems || [], g_groundReverse) +
+    renderDllChain("2. Isi Tas Ransel (Backpack)", state.bagItems || [], false);
 
-  container.innerHTML = logs.slice(-20).map(line => {
-    let typeClass = "INIT";
-    const match = line.match(/\[([A-Z_]+)\]/);
-    if (match) typeClass = match[1];
-    return `<div class="log-line ${typeClass}">${escapeHtml(line)}</div>`;
+  const mllContainer = document.getElementById("mll-tracer-display");
+  const weapons = state.equippedWeapons || [];
+
+  if (weapons.length === 0) {
+    mllContainer.innerHTML = `
+      <div class="state-box">
+        <strong>ListWeapon.first = NULL</strong>
+        Belum ada senjata induk terpasang. Ambil senjata dari Ground Loot untuk membentuk hierarki Multi Linked List.
+      </div>
+    `;
+    return;
+  }
+
+  mllContainer.innerHTML = weapons.map((wep, idx) => {
+    const mods = wep.childMods || [];
+    const firstChild = mods.length > 0 ? mods[0].nodeAddress : "NULL";
+    const childrenHtml = mods.length > 0
+      ? `<ul class="mll-children-list">
+          ${mods.map((mod, mIdx) => `
+            <li class="mll-child-item">
+              <span><strong>Child ${mIdx + 1} [${escapeHtml(mod.slotType)}]:</strong> ${escapeHtml(mod.namaItem)}</span>
+              <span class="mll-ptrs-line">addr: <span class="hex-addr">${escapeHtml(mod.nodeAddress)}</span> | next: ${escapeHtml(mod.nextAddress)}</span>
+            </li>
+          `).join("")}
+        </ul>`
+      : `<div class="state-box">childMods = NULL (belum ada attachment pada senjata ini)</div>`;
+
+    const nextConnector = idx + 1 < weapons.length
+      ? `<div class="mll-next-connector">next weapon pointer &rarr; ${escapeHtml(wep.nextAddress)}</div>`
+      : `<div class="mll-next-connector">next weapon pointer &rarr; NULL</div>`;
+
+    return `
+      <div class="mll-parent-card">
+        <div class="mll-parent-head">
+          <span class="mll-parent-name">Parent ${idx + 1}: ${escapeHtml(wep.namaItem)} [${escapeHtml(wep.subType)}]</span>
+          <span class="hex-addr">${escapeHtml(wep.nodeAddress)}</span>
+        </div>
+        <div class="mll-ptrs-line">
+          childMods &rarr; ${escapeHtml(firstChild)} | next &rarr; ${escapeHtml(wep.nextAddress)} | Bobot: ${wep.weight} WT
+        </div>
+        ${childrenHtml}
+      </div>
+      ${nextConnector}
+    `;
   }).join("");
 }
 
-function getTagClass(kat) {
-  switch (kat) {
-    case "Weapon": return "tag-weapon";
-    case "Attachment": return "tag-attachment";
-    case "Medical": return "tag-medical";
-    case "Ammo": return "tag-ammo";
-    default: return "tag-ammo";
+function renderLogs(logs) {
+  const container = document.getElementById("audit-log-list");
+  if (!logs || logs.length <= g_clearedLogCount) {
+    container.innerHTML = `
+      <li class="state-box">
+        <strong>Belum ada riwayat operasi baru</strong>
+        Lakukan aksi Loot, Pasang Mod, Drop, atau Panggil Air Drop untuk melihat catatan operasi heap C++.
+      </li>
+    `;
+    return;
   }
+
+  const visibleLogs = logs.slice(g_clearedLogCount).slice(-20).reverse();
+  container.innerHTML = visibleLogs.map((line) => {
+    let cls = "";
+    if (line.includes("_OK]") || line.includes("[INIT]") || line.includes("[STATE]")) cls = "is-ok";
+    else if (line.includes("_FAIL]") || line.includes("[ERROR]")) cls = "is-fail";
+    else if (line.includes("[CASCADE]")) cls = "is-cascade";
+    else if (line.includes("[SPAWN]")) cls = "is-spawn";
+
+    return `<li class="audit-item ${cls}"><span class="audit-msg">${escapeHtml(line)}</span></li>`;
+  }).join("");
 }
 
-function getItemIcon(kat, sub) {
-  if (kat === "Weapon") return "🔫";
-  if (kat === "Attachment") {
-    if (sub === "Scope") return "🔭";
-    if (sub === "Muzzle") return "🎯";
-    if (sub === "Magazine") return "📦";
-    if (sub === "Grip") return "✊";
-    return "🔧";
-  }
-  if (kat === "Medical") return "🩹";
-  if (kat === "Ammo") return "🟡";
-  return "📦";
-}
-
-function getItemEffectText(item) {
-  if (item.kategori === "Weapon") return `Tipe: ${item.subType}`;
-  if (item.kategori === "Attachment") return `Slot Mod: ${item.subType}`;
-  if (item.kategori === "Medical") return `Item Medis (Tas)`;
-  if (item.kategori === "Ammo") return `Amunisi`;
+function getItemMetaText(item) {
+  if (item.kategori === "Weapon") return `Tipe: ${escapeHtml(item.subType)}`;
+  if (item.kategori === "Attachment") return `Slot Mod: ${escapeHtml(item.subType)}`;
+  if (item.kategori === "Medical") return "Item Medis (Inventori)";
+  if (item.kategori === "Ammo") return "Amunisi";
   return "-";
 }
 
 function escapeHtml(str) {
   if (!str) return "";
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }

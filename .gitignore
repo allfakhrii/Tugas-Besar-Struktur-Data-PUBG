@@ -1,0 +1,35 @@
+# Binary hasil kompilasi & objek C/C++
+pubg_gui
+pubg_cli
+*.o
+*.obj
+*.out
+*.exe
+*.app
+*.dSYM/
+
+# File sementara hasil ekstraksi analisis PDF
+pdf_pages/
+extracted_text.txt
+
+# Konfigurasi & skill lokal AI agent (opsional dihapus dari repo tim)
+.agents/
+AGENTS.md
+anti-slop/
+
+# File sistem OS & editor/IDE
+.DS_Store
+._*
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Cache Python
+__pycache__/
+*.pyc
+
+# Opsional: hilangkan tanda '#' di bawah jika PDF draf (5.4 MB) & catatan tidak ingin di-push
+# TUBES_STRUKDAT_PUBG.pdf
+# catatan.png
