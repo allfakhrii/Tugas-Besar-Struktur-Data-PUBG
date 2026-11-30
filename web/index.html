@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PUBG: Battlegrounds - Inventory Manager & Memory Tracer</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="hud-container">
+    <!-- Top Bar / Player Header -->
+    <header class="hud-header">
+      <div class="brand">
+        <div class="logo-box">PUBG</div>
+        <div class="title-meta">
+          <h1>INVENTORY & LOOTING MANAGEMENT</h1>
+          <span class="subtitle">TUGAS BESAR STRUKDAT: DOUBLY LINKED LIST & MULTI LINKED LIST</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-airdrop" class="hud-btn btn-warning" title="Panggil Air Drop Care Package baru">
+          📦 AIR DROP LOOT
+        </button>
+        <button id="btn-reset" class="hud-btn btn-secondary" title="Reset state simulasi">
+          🔄 RESET STATE
+        </button>
+      </div>
+    </header>
+
+    <!-- Connection Warning Banner (Muncul jika dibuka via Go Live tanpa server C++) -->
+    <div id="connection-banner" class="conn-alert" style="display: none;">
+      <div class="alert-icon">⚠️</div>
+      <div class="alert-content">
+        <strong>SERVER C++ BELUM DIJALANKAN (STATUS: DISCONNECTED)</strong>
+        <p>Anda membuka file ini melalui <em>VS Code Go Live</em> atau secara statis, sehingga logika memori C++ tidak terhubung. Silakan buka <strong>Terminal</strong> di VS Code dan jalankan:</p>
+        <div class="cmd-box">
+          <code>./pubg_gui</code> atau <code>make run</code>
+        </div>
+        <small>Setelah dijalankan, buka <strong><a href="http://localhost:8080" target="_blank" style="color: #ffb81c; text-decoration: underline;">http://localhost:8080</a></strong> atau refresh halaman ini.</small>
+      </div>
+    </div>
+
+    <!-- Player Status HUD -->
+    <section class="player-hud">
+      <div class="hud-card player-info-card">
+        <div class="card-label">SURVIVOR PROFILE</div>
+        <div class="player-badge">
+          <div class="avatar-icon">🪖</div>
+          <div>
+            <div class="player-name" id="player-name">Survivor_01</div>
+            <div class="rank-tag" id="profile-summary">Senjata: 2/2 &bull; Tas: 5 Item</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-card status-bar-card">
+        <div class="bar-header">
+          <div class="bag-header-left">
+            <span class="bar-title">KAPASITAS TAS (WEIGHT)</span>
+            <select id="backpack-select" class="hud-select">
+              <option value="0">Level 0: Polos (100 WT)</option>
+              <option value="1">Level 1: Basic (150 WT)</option>
+              <option value="2" selected>Level 2: Military (200 WT)</option>
+              <option value="3">Level 3: Tactical (250 WT)</option>
+            </select>
+          </div>
+          <span class="bar-value" id="weight-value">62 / 200 WT</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill weight-fill" id="weight-bar" style="width: 31%;"></div>
+        </div>
+        <div class="bar-sub" id="weight-sisa">Sisa Ruang: 138 WT &bull; Validasi bobot aktif (O(1) Check)</div>
+      </div>
+    </section>
+
+    <!-- Main Grid: 3 Interactive Columns -->
+    <main class="main-grid">
+      <!-- COLUMN 1: GROUND LOOT (DLL) -->
+      <section class="grid-col ground-col">
+        <div class="col-header">
+          <div class="header-left">
+            <span class="col-icon">📍</span>
+            <h2>GROUND LOOT (LANTAI SEKITAR)</h2>
+          </div>
+          <span class="adt-badge linier-badge">Doubly Linked List</span>
+        </div>
+        <div class="col-desc">
+          Item berserakan di sekitar pemain. Penelusuran 2 arah (<code>prev</code> &harr; <code>next</code>) dan pelepasan instan <code>O(1)</code>.
+        </div>
+        
+        <div class="items-list-container" id="ground-items-list">
+          <!-- Dynamically Populated -->
+        </div>
+      </section>
+
+      <!-- COLUMN 2: BACKPACK INVENTORY (DLL) -->
+      <section class="grid-col bag-col">
+        <div class="col-header">
+          <div class="header-left">
+            <span class="col-icon">🎒</span>
+            <h2>ISI TAS RANSEL (BACKPACK)</h2>
+          </div>
+          <span class="adt-badge linier-badge">Doubly Linked List</span>
+        </div>
+        <div class="col-desc">
+          Item tersimpan dalam tas. Dibatasi oleh batas beban kapasitas (Weight Constraint).
+        </div>
+
+        <div class="items-list-container" id="bag-items-list">
+          <!-- Dynamically Populated -->
+        </div>
+      </section>
+
+      <!-- COLUMN 3: EQUIPPED WEAPONS (MLL NONLINIER) -->
+      <section class="grid-col weapon-col">
+        <div class="col-header">
+          <div class="header-left">
+            <span class="col-icon">🔫</span>
+            <h2>EQUIPPED WEAPONS (SENJATA TERPASANG)</h2>
+          </div>
+          <span class="adt-badge nonlinier-badge">Multi Linked List</span>
+        </div>
+        <div class="col-desc">
+          Hierarki 1-to-N: Parent Senjata Primer menaungi rantai Child Attachments yang terpasang secara dinamis.
+        </div>
+
+        <div class="weapons-container" id="weapons-list">
+          <!-- Dynamically Populated -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Visual Pointer & Live Memory Tracer -->
+    <section class="memory-tracer-section">
+      <div class="section-header">
+        <div class="header-left">
+          <span class="col-icon">🔬</span>
+          <h2>LIVE MEMORY & POINTER TRACER (REAL HEAP INSPECTION)</h2>
+        </div>
+        <span class="tracer-tag">DYNAMIC POINTER GRAPH</span>
+      </div>
+
+      <div class="tracer-dashboard">
+        <div class="tracer-panel">
+          <div class="tracer-panel-title">
+            <span>DOUBLY LINKED LIST &bull; GROUND LOOT & BAG CHAINS</span>
+            <span class="sub-tag">Bidirectional Nodes (prev &harr; next)</span>
+          </div>
+          <div class="tracer-diagram" id="dll-tracer-display">
+            <!-- Rendered Graph -->
+          </div>
+        </div>
+
+        <div class="tracer-panel">
+          <div class="tracer-panel-title">
+            <span>MULTI LINKED LIST &bull; WEAPON-ATTACHMENT HIERARCHY</span>
+            <span class="sub-tag">Parent Nodes &rarr; Child Mod Lists</span>
+          </div>
+          <div class="tracer-diagram" id="mll-tracer-display">
+            <!-- Rendered Graph -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audit / Terminal Log -->
+    <section class="terminal-log-section">
+      <div class="log-header">
+        <span>📜 REAL-TIME OPERATION AUDIT LOG</span>
+        <button id="btn-clear-log" class="btn-tiny">Clear Log</button>
+      </div>
+      <div class="terminal-window" id="terminal-log">
+        <!-- Live logs -->
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="hud-footer">
+      <div>PUBG Battleground Looting & Inventory Management System &bull; Tugas Besar Struktur Data C++</div>
+      <div class="footer-links">
+        <span>Primitif: Manual Malloc / Free Pointers</span> &bull; 
+        <span>Tanpa STL Container</span> &bull; 
+        <span>O(1) Node Deletion</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js?v=5"></script>
+</body>
+</html>

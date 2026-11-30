@@ -1,0 +1,296 @@
+=== PAGE 1 ===
+
+
+=== PAGE 2 ===
+
+
+=== PAGE 3 ===
+"Weapon""Attachment""Medical"
+"Ammo"
+mallocfree
+┌────────────────────────────────────────────────────────────────────────┐
+│                        ARSITEKTUR STRUKTUR DATA                        │
+├───────────────────────────────────┬────────────────────────────────────┤
+│           BAGIAN LINIER           │         BAGIAN NONLINIER           │
+│      (DOUBLY LINKED LIST)         │       (MULTI LINKED LIST)          │
+├───────────────────────────────────┼────────────────────────────────────┤
+│ • Digunakan untuk: Ground Loot    │ • Digunakan untuk: Weapon & Mods   │
+│ • Karakteristik: Dua arah,        │ • Karakteristik: Relasi 1-to-N,    │
+│   penghapusan O(1) di sembarang   │   Parent-Child, alokasi memori     │
+│   posisi node.                    │   proporsional per slot senjata.   │
+└───────────────────────────────────┴────────────────────────────────────┘
+
+=== PAGE 4 ===
+next prev
+(1)
+prev prev
+next
+c
+P->prev->next = P->next;
+P->next->prev = P->prev;
+(1)
+
+=== PAGE 5 ===
+()
+prev
+()
+()
+prev
+()
+
+=== PAGE 6 ===
+
+
+=== PAGE 7 ===
++ first: addressGround
++ last: addressGround
++ info: Item
++ prev: addressGround
++ next: addressGround
++ name: char
++ currentHP: int
++ currentWeight: int
++ maxWeight: int
++ inventoryBag: ListGround
++ equippedWeapons: ListWeapon
++ first: addressWeapon
++ infoWeapon: Item
++ childAttachment: addressAttachment
++ next: addressWeapon
++ infoMod: Item
++ slotType: char
++ next: addressAttachment
+
+=== PAGE 8 ===
+
+
+=== PAGE 9 ===
+c
+#ifndef PUBG_INVENTORY_H
+#define PUBG_INVENTORY_H
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+/* =======================================================
+   1. TIPE DATA DASAR ITEM
+   ======================================================= */
+typedef struct {
+    int idItem;
+    char namaItem[50];
+    char kategori[20];   // "Weapon", "Attachment", "Medical", "Ammo"
+    int weight;          // Bobot item untuk perhitungan kapasitas tas
+    int value;           // Damage (Weapon), Heal HP (Medical), dsb.
+} Item;
+/* =======================================================
+   2. ADT STRUKTUR DATA LINIER: DOUBLY LINKED LIST
+   (Digunakan untuk Ground Loot dan Item Umum di Tas)
+   ======================================================= */
+typedef struct NodeGround* addressGround;
+typedef struct NodeGround {
+    Item info;
+    addressGround prev;
+    addressGround next;
+} NodeGround;
+typedef struct {
+    addressGround first;
+    addressGround last;
+    int totalCount;
+} ListGround;
+/* =======================================================
+   3. ADT STRUKTUR DATA NONLINIER: MULTI LINKED LIST
+   (Parent: Weapon, Child: Attachments terpasang)
+   ======================================================= */
+typedef struct NodeAttachment* addressAttachment;
+typedef struct NodeAttachment {
+
+=== PAGE 10 ===
+    Item info;
+    char slotType[20];            // "Scope", "Muzzle", "Magazine", "Grip"
+    addressAttachment next;       // Menunjuk ke attachment berikutnya
+} NodeAttachment;
+typedef struct NodeWeapon* addressWeapon;
+typedef struct NodeWeapon {
+    Item info;
+    int currentRecoil;            // Nilai recoil dasar
+    int currentMagSize;           // Kapasitas mag dasar
+    addressAttachment childMods;  // Pointer ke sub-list anak (Attachments)
+    addressWeapon next;           // Pointer ke senjata berikutnya
+} NodeWeapon;
+typedef struct {
+    addressWeapon first;
+    int weaponCount;              // Maksimal 2 senjata primer
+} ListWeapon;
+/* =======================================================
+   4. TIPE DATA PEMAIN & STATUS INVENTORI
+   ======================================================= */
+typedef struct {
+    char playerName[50];
+    int currentHealth;            // Maksimal 100
+    int backpackLevel;            // 0: Polos (100), 1: 150, 2: 200, 3: 250
+    int currentWeight;
+    int maxWeight;
+    ListGround bagItems;          // Item umum dalam tas (Doubly Linked List)
+    ListWeapon equippedWeapons;   // Senjata & modifikasi (Multi Linked List)
+} Player;
+#endif
+void createListGround(ListGround *L) first = NULLlast =
+NULL
+addressGround allocateGroundNode(Item X)
+void deallocateGroundNode(addressGround P)
+void insertGroundLast(ListGround *L, addressGround P)
+void deleteGroundNode(ListGround *L, addressGround P)
+P->prevP->next
+
+=== PAGE 11 ===
+addressGround searchGroundItem(ListGround L, int idItem)
+void printGroundList(ListGround L)
+void createListWeapon(ListWeapon *LW)
+addressWeapon allocateWeaponNode(Item X)
+addressAttachment allocateAttachmentNode(Item X, char slot[])
+void insertWeaponLast(ListWeapon *LW, addressWeapon W)
+void insertAttachmentChild(addressWeapon W, addressAttachment A)
+bool deleteAttachmentChild(addressWeapon W, char slot[], addressAttachment *A)
+addressWeapon searchWeapon(ListWeapon LW, int idWeapon)
+bool LootItem(Player *P, ListGround *G, int idItem)
+P->currentWeight + item.weight <= P->maxWeight
+GP->bagItems
+true false
+bool EquipAttachment(Player *P, int idWeapon, int idAttachmentItem)
+equippedWeapons
+bool DropItemToGround(Player *P, ListGround *G, int idItem)
+P->currentWeight
+ListGround
+bool UseMedicalItem(Player *P, int idItem)
+
+=== PAGE 12 ===
+void UnequipWeaponCascade(Player *P, ListGround *G, int idWeapon)
+
+=== PAGE 13 ===
+text
+Prosedur LootItem(input/output P: Player, input/output G: ListGround, input idTarget: 
+integer)
+KAMUS LOKAL:
+    nodeTarget: addressGround
+ALGORITMA:
+    nodeTarget <- searchGroundItem(G, idTarget)
+    jika (nodeTarget = NIL) maka
+        Tuliskan("Item tidak ditemukan di area sekitar!")
+    selain itu
+        jika (P.currentWeight + nodeTarget->info.weight > P.maxWeight) maka
+            Tuliskan("Kapasitas tas tidak mencukupi! Looting dibatalkan.")
+        selain itu
+            deleteGroundNode(G, nodeTarget)
+            insertGroundLast(P.bagItems, nodeTarget)
+            P.currentWeight <- P.currentWeight + nodeTarget->info.weight
+            Tuliskan("Berhasil mengambil: ", nodeTarget->info.namaItem)
+        akhir jika
+    akhir jika
+akhir prosedur
+
+=== PAGE 14 ===
+text
+Prosedur AttachModToWeapon(input/output P: Player, input idWep: integer, input idMod: 
+integer)
+KAMUS LOKAL:
+    wepNode: addressWeapon
+    itemModNode: addressGround
+    childIter: addressAttachment
+    slotSudahAda: boolean
+ALGORITMA:
+    wepNode <- searchWeapon(P.equippedWeapons, idWep)
+    itemModNode <- searchGroundItem(P.bagItems, idMod)
+    
+    jika (wepNode = NIL atau itemModNode = NIL) maka
+        Tuliskan("Senjata atau Attachment tidak valid!")
+    selain itu
+        // Cek apakah slot pada child list sudah terisi
+        childIter <- wepNode->childMods
+        slotSudahAda <- false
+        selama (childIter != NIL dan tidak slotSudahAda) lakukan
+            jika (childIter->slotType = itemModNode->info.kategori) maka
+                slotSudahAda <- true
+            akhir jika
+            childIter <- childIter->next
+        akhir selama
+        
+        jika (slotSudahAda) maka
+            Tuliskan("Slot tersebut sudah terisi pada senjata ini!")
+        selain itu
+            // Pindahkan dari tas ke sub-list child senjata
+            deleteGroundNode(P.bagItems, itemModNode)
+            P.currentWeight <- P.currentWeight - itemModNode->info.weight
+            
+            nodeAnakBaru <- allocateAttachmentNode(itemModNode->info, itemModNode-
+>info.kategori)
+            insertAttachmentChild(wepNode, nodeAnakBaru)
+            dealokasi(itemModNode)
+            Tuliskan("Attachment berhasil dipasang pada ", wepNode->info.namaItem)
+        akhir jika
+    akhir jika
+akhir prosedur
+
+=== PAGE 15 ===
+[████████░░] 80/100 HP
+[██████████] 145/150 WT
+0x...
+prevnext
+childMods
+
+=== PAGE 16 ===
+text
+================================================================================
+                    PUBG BATTLEGROUND: INVENTORY MANAGER                        
+================================================================================
+PLAYER: Survivor_01         | HP : [████████░░]  80/100
+BAG   : Level 2 Military    | WT : [███████░░░] 135/200 (Sisa: 65)
+--------------------------------------------------------------------------------
+[ SENJATA TERPASANG - MULTI LINKED LIST ]
+ [Slot 1] M416 [Assault Rifle] (Base Dmg: 41)
+  ├── [Muzzle]   : Compensator AR (Recoil -15%)
+  ├── [Scope]    : 4x ACOG Scope (Zoom 4x)
+  └── [Magazine] : Ext. Quickdraw Mag (+10 Peluru)
+ [Slot 2] Kar98k [Sniper Rifle] (Base Dmg: 79)
+  └── (Belum ada attachment terpasang)
+=========================== LIVE MEMORY TRACER =================================
+ [DLL Ground Loot]
+  NULL <== [0x7ffe01: Medkit] <===> [0x7ffe20: Ammo 5.56] <===> [0x7ffe40: 8x Scope] ==> 
+NULL
+ [MLL Weapon Hierarchy]
+  [Parent: 0x6001 (M416)] ──► [Child: 0x6080 (Comp)] ──► [Child: 0x6090 (4x)] ──► NULL
+         │
+         ▼
+  [Parent: 0x6002 (Kar98k)] ──► NULL
+================================================================================
+PILIHAN AKSI:
+ 1. Jelajahi & Lihat Item Sekitar (Ground Loot)
+ 2. Ambil Barang dari Lantai (Loot Item)
+ 3. Pasang Attachment ke Senjata (Equip Mod)
+ 4. Lepas Attachment dari Senjata (Unequip Mod)
+ 5. Gunakan Item Medis (Heal HP)
+ 6. Buang Barang ke Lantai (Drop Item)
+ 0. Keluar Permainan
+--------------------------------------------------------------------------------
+Pilihan Anda: 2
+Masukkan ID Item yang ingin di-loot: 102
+>> Memeriksa kapasitas beban tas... (Bobot item: 20 | Sisa ruang: 65)
+>> [SUKSES] Ammo 5.56 berhasil diambil! Beban tas sekarang: 155/200.
+================================================================================
+
+=== PAGE 17 ===
+boolean.h
+item.h
+ground_list.hground_list.c
+weapon_mll.hweapon_mll.c
+inventory.hinventory.c
+ui.hui.c
+main.c
+ground_list.h.c
+weapon_mll.h.c
+inventory.c
+ui.c
+main.c
+
+=== PAGE 18 ===
+
+
