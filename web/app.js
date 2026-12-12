@@ -1,10 +1,44 @@
 // PUBG Inventory & Looting Manager - Frontend Controller
 let g_state = null;
 let g_apiBase = "";
+let g_wasmModule = null;
+let g_runtimeMode = "api";
 let g_groundReverse = false;
 let g_clearedLogCount = 0;
 let g_activeTab = "tab-all";
 let g_isActionPending = false;
+let g_pollTimer = null;
+
+async function initRuntime() {
+  const isLocalHost =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
+  const currentPort = window.location.port;
+
+  // Jika dibuka langsung dari server C++ lokal (./pubg_gui di port 8080/8085), gunakan HTTP API
+  if (isLocalHost && (currentPort === "8080" || currentPort === "8085")) {
+    g_runtimeMode = "api";
+    g_apiBase = "";
+    return;
+  }
+
+  // Selain itu (mis. deploy static Vercel), jalankan C++ core langsung via WebAssembly
+  if (typeof createPubgWasm === "function") {
+    try {
+      if (!g_wasmModule) {
+        g_wasmModule = await createPubgWasm();
+        g_wasmModule._wasm_init();
+      }
+      g_runtimeMode = "wasm";
+      return;
+    } catch (err) {
+      console.error("Gagal menginisialisasi WebAssembly C++:", err);
+    }
+  }
+
+  g_runtimeMode = "api";
+  await resolveApiBase();
+}
 
 async function resolveApiBase() {
   const currentPort = window.location.port;
@@ -31,13 +65,15 @@ async function resolveApiBase() {
 document.addEventListener("DOMContentLoaded", async () => {
   setupEventListeners();
   setupTabs();
-  await resolveApiBase();
+  await initRuntime();
   await loadState();
-  setInterval(() => {
-    if (!g_isActionPending) {
-      loadState();
-    }
-  }, 3000);
+  if (g_runtimeMode === "api") {
+    g_pollTimer = setInterval(() => {
+      if (!g_isActionPending) {
+        loadState();
+      }
+    }, 3000);
+  }
 });
 
 function setupEventListeners() {
@@ -83,7 +119,7 @@ function setupEventListeners() {
   });
 
   document.getElementById("btn-retry-conn").addEventListener("click", async () => {
-    await resolveApiBase();
+    await initRuntime();
     await loadState();
   });
 
@@ -173,6 +209,21 @@ function setConnectionError(isError) {
 }
 
 async function loadState() {
+  if (g_runtimeMode === "wasm" && g_wasmModule) {
+    try {
+      const stateJson = g_wasmModule.ccall("wasm_get_state", "string", [], []);
+      g_state = JSON.parse(stateJson);
+      setConnectionError(false);
+      renderAll(g_state);
+    } catch (err) {
+      setConnectionError(true);
+      if (!g_state) {
+        renderConnectionErrorStates();
+      }
+    }
+    return;
+  }
+
   try {
     const res = await fetch(`${g_apiBase}/api/state`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -205,6 +256,28 @@ function renderConnectionErrorStates() {
 async function executeAction(params) {
   g_isActionPending = true;
   try {
+    if (g_runtimeMode === "wasm" && g_wasmModule) {
+      const respStr = g_wasmModule.ccall(
+        "wasm_handle_action",
+        "string",
+        ["string", "number", "number", "string", "number"],
+        [
+          String(params.action || ""),
+          Number(params.idItem || 0),
+          Number(params.idWeapon || 0),
+          String(params.slotType || ""),
+          Number(params.level || 0)
+        ]
+      );
+      const result = JSON.parse(respStr);
+      setConnectionError(false);
+      if (result && result.message) {
+        showFeedback(Boolean(result.success), result.message);
+      }
+      await loadState();
+      return;
+    }
+
     const urlParams = new URLSearchParams(params).toString();
     let res = await fetch(`${g_apiBase}/api/action`, {
       method: "POST",
@@ -225,7 +298,7 @@ async function executeAction(params) {
     await loadState();
   } catch (err) {
     setConnectionError(true);
-    showFeedback(false, "Gagal mengirim perintah ke server C++. Periksa apakah ./pubg_gui masih berjalan.");
+    showFeedback(false, "Gagal mengirim perintah ke runtime C++. Periksa koneksi atau muat ulang halaman.");
   } finally {
     g_isActionPending = false;
   }
