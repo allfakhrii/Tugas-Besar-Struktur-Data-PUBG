@@ -154,6 +154,9 @@ static void handleClient(int clientSocket) {
     } else if (path == "/app.js") {
         contentType = "application/javascript; charset=utf-8";
         responseBody = readFile("web/app.js");
+    } else if (path == "/svg_assets.js") {
+        contentType = "application/javascript; charset=utf-8";
+        responseBody = readFile("web/svg_assets.js");
     } else if (path == "/pubg_wasm.js") {
         contentType = "application/javascript; charset=utf-8";
         responseBody = readFile("web/pubg_wasm.js");

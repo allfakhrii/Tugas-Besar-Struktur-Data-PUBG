@@ -9,6 +9,18 @@ let g_activeTab = "tab-all";
 let g_isActionPending = false;
 let g_pollTimer = null;
 
+function updateRuntimeBadge() {
+  const tag = document.getElementById("runtime-mode-tag");
+  if (!tag) return;
+  if (g_runtimeMode === "wasm") {
+    tag.textContent = "C++ WASM";
+    tag.classList.add("is-wasm");
+  } else {
+    tag.textContent = "Server C++";
+    tag.classList.remove("is-wasm");
+  }
+}
+
 async function initRuntime() {
   const isLocalHost =
     window.location.hostname === "localhost" ||
@@ -19,6 +31,7 @@ async function initRuntime() {
   if (isLocalHost && (currentPort === "8080" || currentPort === "8085")) {
     g_runtimeMode = "api";
     g_apiBase = "";
+    updateRuntimeBadge();
     return;
   }
 
@@ -30,6 +43,7 @@ async function initRuntime() {
         g_wasmModule._wasm_init();
       }
       g_runtimeMode = "wasm";
+      updateRuntimeBadge();
       return;
     } catch (err) {
       console.error("Gagal menginisialisasi WebAssembly C++:", err);
@@ -38,6 +52,7 @@ async function initRuntime() {
 
   g_runtimeMode = "api";
   await resolveApiBase();
+  updateRuntimeBadge();
 }
 
 async function resolveApiBase() {
@@ -353,6 +368,19 @@ function renderPlayerHUD(player) {
   if (String(select.value) !== String(player.backpackLevel)) {
     select.value = String(player.backpackLevel);
   }
+
+  const backpackEl = document.getElementById("backpack-visual");
+  if (backpackEl && window.PubgSvg) {
+    backpackEl.innerHTML = window.PubgSvg.getBackpackSvg(player.backpackLevel);
+  }
+}
+
+function getCategoryThumbClass(kategori) {
+  if (kategori === "Weapon") return "thumb-weapon";
+  if (kategori === "Attachment") return "thumb-mod";
+  if (kategori === "Medical") return "thumb-med";
+  if (kategori === "Ammo") return "thumb-ammo";
+  return "";
 }
 
 function renderGroundItems(items, equippedWeapons) {
@@ -373,19 +401,26 @@ function renderGroundItems(items, equippedWeapons) {
     const isWep = item.kategori === "Weapon";
     const canDirectEquip = isWep && equippedWeapons.length < 2;
     const catClass = isWep ? "cat-weapon" : "";
+    const thumbSvg = window.PubgSvg ? window.PubgSvg.getItemIconSvg(item) : "";
+    const thumbClass = getCategoryThumbClass(item.kategori);
 
     return `
       <div class="item-card">
-        <div class="item-top">
-          <div class="item-name-group">
-            <span class="item-name">${escapeHtml(item.namaItem)}</span>
-            <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
+        <div class="item-row">
+          <div class="item-thumb ${thumbClass}" aria-hidden="true">${thumbSvg}</div>
+          <div class="item-body">
+            <div class="item-top">
+              <div class="item-name-group">
+                <span class="item-name">${escapeHtml(item.namaItem)}</span>
+                <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
+              </div>
+              <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
+            </div>
+            <div class="item-meta">
+              <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
+              <span>ID: ${item.idItem}</span>
+            </div>
           </div>
-          <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
-        </div>
-        <div class="item-meta">
-          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
-          <span>ID: ${item.idItem}</span>
         </div>
         <div class="item-actions">
           <button type="button" class="btn btn-small ${canDirectEquip ? "btn-primary" : ""}" onclick="executeAction({action: 'loot', idItem: ${item.idItem}})">
@@ -412,6 +447,8 @@ function renderBagItems(items, equippedWeapons) {
   container.innerHTML = items.map((item) => {
     const isWep = item.kategori === "Weapon";
     const catClass = isWep ? "cat-weapon" : "";
+    const thumbSvg = window.PubgSvg ? window.PubgSvg.getItemIconSvg(item) : "";
+    const thumbClass = getCategoryThumbClass(item.kategori);
     let actionsHtml = "";
 
     if (item.kategori === "Attachment") {
@@ -446,16 +483,21 @@ function renderBagItems(items, equippedWeapons) {
 
     return `
       <div class="item-card">
-        <div class="item-top">
-          <div class="item-name-group">
-            <span class="item-name">${escapeHtml(item.namaItem)}</span>
-            <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
+        <div class="item-row">
+          <div class="item-thumb ${thumbClass}" aria-hidden="true">${thumbSvg}</div>
+          <div class="item-body">
+            <div class="item-top">
+              <div class="item-name-group">
+                <span class="item-name">${escapeHtml(item.namaItem)}</span>
+                <span class="cat-badge ${catClass}">${escapeHtml(item.kategori)}</span>
+              </div>
+              <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
+            </div>
+            <div class="item-meta">
+              <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
+              <span>ID: ${item.idItem}</span>
+            </div>
           </div>
-          <span class="hex-addr" title="Alamat heap node Doubly Linked List">${escapeHtml(item.nodeAddress)}</span>
-        </div>
-        <div class="item-meta">
-          <span>Bobot: <strong>${item.weight} WT</strong> | ${getItemMetaText(item)}</span>
-          <span>ID: ${item.idItem}</span>
         </div>
         <div class="item-actions">
           ${actionsHtml}
@@ -467,12 +509,14 @@ function renderBagItems(items, equippedWeapons) {
 
 function renderEquippedWeapons(weapons) {
   const container = document.getElementById("weapons-list");
+  const standardSlots = ["Scope", "Muzzle", "Magazine", "Grip"];
   let html = "";
 
   for (let slot = 1; slot <= 2; slot++) {
     const wep = weapons && weapons[slot - 1];
 
     if (!wep) {
+      const emptyBay = window.PubgSvg ? window.PubgSvg.getEmptyWeaponSlotSvg(slot) : "";
       html += `
         <div class="weapon-slot-card">
           <div class="weapon-header">
@@ -481,29 +525,69 @@ function renderEquippedWeapons(weapons) {
               <span class="weapon-name">Kosong</span>
             </div>
           </div>
+          <div class="weapon-bay is-empty">${emptyBay}</div>
           <div class="state-box">
             Belum ada senjata terpasang. Ambil senjata dari Ground Loot atau Tas untuk mengisi slot ini.
           </div>
         </div>
       `;
     } else {
-      const modCount = wep.childMods ? wep.childMods.length : 0;
-      const childModsHtml = modCount > 0
-        ? wep.childMods.map((mod) => `
-            <div class="mod-row">
-              <div class="mod-info">
-                <span class="mod-slot-label">[${escapeHtml(mod.slotType)}]</span>
-                <span>${escapeHtml(mod.namaItem)}</span>
-              </div>
-              <div class="mod-controls">
+      const mods = wep.childMods || [];
+      const modCount = mods.length;
+      const modsBySlot = {};
+      mods.forEach((m) => {
+        if (m && m.slotType) modsBySlot[m.slotType] = m;
+      });
+
+      const slotOrder = [...standardSlots];
+      mods.forEach((m) => {
+        if (m && m.slotType && !slotOrder.includes(m.slotType)) {
+          slotOrder.push(m.slotType);
+        }
+      });
+
+      const weaponBaySvg = window.PubgSvg
+        ? window.PubgSvg.getWeaponBaySvg(wep.namaItem, wep.subType, mods)
+        : "";
+
+      const modMatrixHtml = slotOrder.map((slotName) => {
+        const mod = modsBySlot[slotName];
+        const miniIcon = window.PubgSvg ? window.PubgSvg.getSlotMiniIconSvg(slotName, Boolean(mod)) : "";
+
+        if (mod) {
+          return `
+            <div class="mod-slot-tile is-attached">
+              <div class="mod-slot-top">
+                <span class="mod-slot-head">
+                  ${miniIcon}
+                  <span class="mod-slot-label">${escapeHtml(slotName)}</span>
+                </span>
                 <span class="hex-addr" title="Alamat Child NodeAttachment">${escapeHtml(mod.nodeAddress)}</span>
+              </div>
+              <div class="mod-slot-name">${escapeHtml(mod.namaItem)}</div>
+              <div class="mod-slot-foot">
+                <span class="mod-slot-wt">${mod.weight} WT</span>
                 <button type="button" class="btn btn-tiny btn-danger" onclick="executeAction({action: 'unequip_mod', idWeapon: ${wep.idItem}, slotType: '${escapeHtml(mod.slotType)}'})">
                   Lepas Mod
                 </button>
               </div>
             </div>
-          `).join("")
-        : `<div class="state-box">Belum ada attachment terpasang pada senjata ini.</div>`;
+          `;
+        }
+
+        return `
+          <div class="mod-slot-tile is-empty">
+            <div class="mod-slot-top">
+              <span class="mod-slot-head">
+                ${miniIcon}
+                <span class="mod-slot-label is-muted">${escapeHtml(slotName)}</span>
+              </span>
+              <span class="mod-null-tag">NULL</span>
+            </div>
+            <div class="mod-slot-empty-text">Slot kosong</div>
+          </div>
+        `;
+      }).join("");
 
       html += `
         <div class="weapon-slot-card is-occupied">
@@ -516,15 +600,19 @@ function renderEquippedWeapons(weapons) {
             <span class="hex-addr" title="Alamat Parent NodeWeapon">Parent: ${escapeHtml(wep.nodeAddress)}</span>
           </div>
 
+          <div class="weapon-bay is-live">${weaponBaySvg}</div>
+
           <div class="weapon-info-bar">
             <span>ID: <strong>${wep.idItem}</strong></span>
             <span>Bobot: <strong>${wep.weight} WT</strong></span>
-            <span>Child Mod: <strong>${modCount} terpasang</strong></span>
+            <span>Child Mod: <strong>${modCount}/4 terpasang</strong></span>
           </div>
 
           <div class="child-mods-box">
-            <div class="child-mods-title">Daftar Child Attachment (Multi Linked List)</div>
-            ${childModsHtml}
+            <div class="child-mods-title">4 Slot Attachment Indikator (Multi Linked List)</div>
+            <div class="mod-slot-grid">
+              ${modMatrixHtml}
+            </div>
           </div>
 
           <button type="button" class="btn btn-small btn-danger" onclick="executeAction({action: 'unequip_weapon', idWeapon: ${wep.idItem}})">
@@ -552,9 +640,23 @@ function renderDllChain(title, items, reverse) {
   const arrow = reverse ? "&larr; prev / next &rarr;" : "&harr;";
   const nodesHtml = ordered.map((node, idx) => {
     const connector = idx + 1 < ordered.length ? `<span class="dll-arrow" aria-hidden="true">${arrow}</span>` : "";
+    const isHead = (!reverse && idx === 0) || (reverse && idx === ordered.length - 1);
+    const isTail = (!reverse && idx === ordered.length - 1) || (reverse && idx === 0);
+    let markerHtml = "";
+    if (isHead && isTail) {
+      markerHtml = `<span class="node-role-tag">HEAD / TAIL</span>`;
+    } else if (isHead) {
+      markerHtml = `<span class="node-role-tag">HEAD</span>`;
+    } else if (isTail) {
+      markerHtml = `<span class="node-role-tag is-tail">TAIL</span>`;
+    }
+
     return `
-      <div class="dll-node-box">
-        <div class="dll-node-title">${escapeHtml(node.namaItem)}</div>
+      <div class="dll-node-box ${isHead ? "is-head" : ""}">
+        <div class="dll-node-head-row">
+          <div class="dll-node-title">${escapeHtml(node.namaItem)}</div>
+          ${markerHtml}
+        </div>
         <div class="dll-node-ptrs">
           <span>addr: <strong class="hex-addr">${escapeHtml(node.nodeAddress)}</strong></span>
           <span>prev: ${escapeHtml(node.prevAddress)}</span>
@@ -601,11 +703,17 @@ function renderMemoryTracer(state) {
   mllContainer.innerHTML = weapons.map((wep, idx) => {
     const mods = wep.childMods || [];
     const firstChild = mods.length > 0 ? mods[0].nodeAddress : "NULL";
+    const miniWepSvg = window.PubgSvg
+      ? window.PubgSvg.getItemIconSvg({ kategori: "Weapon", namaItem: wep.namaItem, subType: wep.subType })
+      : "";
     const childrenHtml = mods.length > 0
       ? `<ul class="mll-children-list">
           ${mods.map((mod, mIdx) => `
             <li class="mll-child-item">
-              <span><strong>Child ${mIdx + 1} [${escapeHtml(mod.slotType)}]:</strong> ${escapeHtml(mod.namaItem)}</span>
+              <span class="mll-child-label">
+                ${window.PubgSvg ? window.PubgSvg.getSlotMiniIconSvg(mod.slotType, true) : ""}
+                <span><strong>Child ${mIdx + 1} [${escapeHtml(mod.slotType)}]:</strong> ${escapeHtml(mod.namaItem)}</span>
+              </span>
               <span class="mll-ptrs-line">addr: <span class="hex-addr">${escapeHtml(mod.nodeAddress)}</span> | next: ${escapeHtml(mod.nextAddress)}</span>
             </li>
           `).join("")}
@@ -619,7 +727,10 @@ function renderMemoryTracer(state) {
     return `
       <div class="mll-parent-card">
         <div class="mll-parent-head">
-          <span class="mll-parent-name">Parent ${idx + 1}: ${escapeHtml(wep.namaItem)} [${escapeHtml(wep.subType)}]</span>
+          <div class="mll-parent-title-wrap">
+            <div class="mll-mini-thumb" aria-hidden="true">${miniWepSvg}</div>
+            <span class="mll-parent-name">Parent ${idx + 1}: ${escapeHtml(wep.namaItem)} [${escapeHtml(wep.subType)}]</span>
+          </div>
           <span class="hex-addr">${escapeHtml(wep.nodeAddress)}</span>
         </div>
         <div class="mll-ptrs-line">

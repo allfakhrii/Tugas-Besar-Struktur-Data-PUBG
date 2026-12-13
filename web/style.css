@@ -2,6 +2,7 @@
   /* Core Neutral Surfaces (PUBG Matte Tactical Charcoal) */
   --bg-canvas: #111315;
   --bg-panel: #181B1E;
+  --bg-bay: #14181D;
   --bg-inset: #101214;
   --bg-control: #22272C;
   --bg-control-hover: #2C333A;
@@ -338,26 +339,90 @@ main {
   margin-bottom: 0.6rem;
 }
 
+.profile-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.profile-card-head .card-kicker {
+  margin-bottom: 0;
+}
+
+.runtime-tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--steel-fg);
+  background: var(--steel-bg);
+  border: 1px solid var(--steel-border);
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-sm);
+}
+
+.runtime-tag.is-wasm {
+  color: var(--status-ok-fg);
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-fg);
+}
+
 .profile-row {
   display: flex;
   align-items: center;
   gap: 0.9rem;
 }
 
-.initials-badge {
-  width: 46px;
-  height: 46px;
+.profile-meta {
+  min-width: 0;
+}
+
+.survivor-emblem {
+  width: 54px;
+  height: 54px;
   border-radius: var(--radius-md);
-  background: var(--bg-inset);
+  background: var(--bg-bay);
   border: 1px solid var(--accent-gold);
-  color: var(--accent-gold);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.helmet-svg {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+.weight-shell {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.backpack-visual {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-md);
+  background: var(--bg-bay);
+  border: 1px solid var(--border-ui);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.backpack-svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+}
+
+.weight-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .player-name {
@@ -420,6 +485,7 @@ main {
 }
 
 .progress-track {
+  position: relative;
   width: 100%;
   height: 14px;
   background: var(--bg-inset);
@@ -427,6 +493,15 @@ main {
   border-radius: var(--radius-sm);
   overflow: hidden;
   margin-bottom: 0.5rem;
+}
+
+.progress-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(237, 234, 226, 0.25);
+  pointer-events: none;
 }
 
 .progress-fill {
@@ -461,7 +536,7 @@ main {
 /* Workbench Grid: 3 Asymmetric Columns */
 .workbench-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.3fr;
+  grid-template-columns: 1fr 1fr 1.38fr;
   gap: 1.25rem;
   align-items: start;
 }
@@ -549,11 +624,11 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-height: 520px;
+  max-height: 680px;
   overflow-y: auto;
 }
 
-/* Item Cards */
+/* Item Cards with Tactical SVG Thumbnails */
 .item-card {
   background: var(--bg-inset);
   border: 1px solid #3C444D;
@@ -561,11 +636,58 @@ main {
   padding: 0.75rem 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  transition: border-color 0.15s ease;
 }
 
 .item-card:hover {
   border-color: var(--border-ui);
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.item-thumb {
+  width: 64px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-bay);
+  border: 1px solid #3C444D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+}
+
+.item-thumb.thumb-weapon {
+  border-color: rgba(242, 169, 0, 0.55);
+}
+
+.item-thumb.thumb-med {
+  border-color: rgba(123, 216, 148, 0.45);
+}
+
+.item-thumb.thumb-mod {
+  border-color: rgba(138, 208, 238, 0.45);
+}
+
+.item-thumb-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .item-top {
@@ -686,6 +808,31 @@ main {
   color: var(--text-primary);
 }
 
+.weapon-bay {
+  background: var(--bg-bay);
+  border: 1px solid #3C444D;
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.weapon-bay.is-live {
+  border-color: var(--border-ui);
+}
+
+.weapon-bay.is-empty {
+  border-style: dashed;
+}
+
+.weapon-bay-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 118px;
+}
+
 .weapon-info-bar {
   display: flex;
   flex-wrap: wrap;
@@ -705,7 +852,7 @@ main {
   padding: 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .child-mods-title {
@@ -716,25 +863,50 @@ main {
   color: var(--text-secondary);
 }
 
-.mod-row {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.55rem;
-  background: var(--bg-inset);
-  border: 1px solid #343C45;
-  border-radius: var(--radius-sm);
+.mod-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
-.mod-info {
+.mod-slot-tile {
+  background: var(--bg-bay);
+  border: 1px solid #343C45;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.55rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 0.35rem;
-  font-size: 0.82rem;
   min-width: 0;
+}
+
+.mod-slot-tile.is-attached {
+  border-color: var(--accent-gold);
+  background: var(--bg-inset);
+}
+
+.mod-slot-tile.is-empty {
+  border-style: dashed;
+  border-color: #4A535E;
+}
+
+.mod-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.mod-slot-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.slot-mini-svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .mod-slot-label {
@@ -745,11 +917,45 @@ main {
   flex-shrink: 0;
 }
 
-.mod-controls {
+.mod-slot-label.is-muted {
+  color: var(--text-secondary);
+}
+
+.mod-null-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  padding: 0.05rem 0.3rem;
+  border: 1px solid #3C444D;
+  border-radius: var(--radius-sm);
+}
+
+.mod-slot-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.mod-slot-empty-text {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.mod-slot-foot {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.4rem;
-  flex-shrink: 0;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.2rem;
+}
+
+.mod-slot-wt {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
 }
 
 /* UI States: Loading, Empty, Error */
@@ -916,11 +1122,39 @@ main {
   border: 1px solid var(--steel-border);
   border-radius: var(--radius-md);
   padding: 0.5rem 0.7rem;
-  min-width: 175px;
+  min-width: 185px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.dll-node-box.is-head {
+  border-color: var(--accent-gold);
+}
+
+.dll-node-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.node-role-tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.08rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-gold);
+  color: var(--accent-ink);
+  flex-shrink: 0;
+}
+
+.node-role-tag.is-tail {
+  background: var(--steel-bg);
+  color: var(--steel-fg);
+  border: 1px solid var(--steel-border);
 }
 
 .dll-node-title {
@@ -955,6 +1189,33 @@ main {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
+}
+
+.mll-parent-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.mll-mini-thumb {
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-bay);
+  border: 1px solid #3C444D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.mll-child-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
 }
 
 .mll-parent-name {
@@ -1150,8 +1411,22 @@ main {
     text-align: center;
   }
 
-  .mod-row {
-    flex-wrap: wrap;
+  .weight-shell {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .backpack-visual {
+    width: 52px;
+    height: 52px;
+  }
+
+  .mod-slot-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .item-row {
+    align-items: flex-start;
   }
 }
 

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <a href="#main-workbench" class="skip-link">Langsung ke area inventori</a>
@@ -57,45 +57,64 @@
       <!-- Ringkasan Pemain & Kapasitas Tas -->
       <section class="status-strip" aria-label="Status pemain dan kapasitas tas">
         <div class="hud-card profile-card">
-          <div class="card-kicker">Profil Survivor</div>
+          <div class="profile-card-head">
+            <div class="card-kicker">Profil Survivor</div>
+            <span id="runtime-mode-tag" class="runtime-tag">Memuat runtime...</span>
+          </div>
           <div class="profile-row">
-            <div class="initials-badge" aria-hidden="true">S1</div>
-            <div>
+            <div class="survivor-emblem" id="survivor-emblem" aria-hidden="true">
+              <svg class="helmet-svg" viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" focusable="false">
+                <path d="M12 29 C12 15 19 9 28 9 C37 9 44 15 44 29 L45 41 L38 46 L18 46 L11 41 Z" fill="#232A32" stroke="#F2A900" stroke-width="1.8"/>
+                <path d="M15 24 L41 24 L42 39 L36 43 L20 43 L14 39 Z" fill="#14181D" stroke="#EDEAE2" stroke-width="1.4"/>
+                <rect x="18" y="29" width="20" height="4.5" rx="1" fill="#F2A900"/>
+                <circle cx="15" cy="26" r="1.4" fill="#B5B1A6"/>
+                <circle cx="41" cy="26" r="1.4" fill="#B5B1A6"/>
+              </svg>
+            </div>
+            <div class="profile-meta">
               <div class="player-name" id="player-name">Memuat...</div>
-              <div class="player-telemetry" id="profile-summary">Menunggu data dari server C++</div>
+              <div class="player-telemetry" id="profile-summary">Menunggu data dari runtime C++</div>
             </div>
           </div>
         </div>
 
         <div class="hud-card weight-card">
-          <div class="weight-top">
-            <div class="weight-controls">
-              <label for="backpack-select" class="field-label">Kapasitas Tas (Ransel):</label>
-              <select id="backpack-select" class="hud-select">
-                <option value="0">Level 0: Polos (100 WT)</option>
-                <option value="1">Level 1: Basic (150 WT)</option>
-                <option value="2" selected>Level 2: Military (200 WT)</option>
-                <option value="3">Level 3: Tactical (250 WT)</option>
-              </select>
+          <div class="weight-shell">
+            <div id="backpack-visual" class="backpack-visual" aria-hidden="true"></div>
+            <div class="weight-main">
+              <div class="weight-top">
+                <div class="weight-controls">
+                  <label for="backpack-select" class="field-label">Kapasitas Tas (Ransel):</label>
+                  <select id="backpack-select" class="hud-select">
+                    <option value="0">Level 0: Polos (100 WT)</option>
+                    <option value="1">Level 1: Basic (150 WT)</option>
+                    <option value="2" selected>Level 2: Military (200 WT)</option>
+                    <option value="3">Level 3: Tactical (250 WT)</option>
+                  </select>
+                </div>
+                <div class="weight-readout" id="weight-value">0 / 200 WT</div>
+              </div>
+
+              <div
+                class="progress-track"
+                id="weight-progress"
+                role="progressbar"
+                aria-label="Persentase kapasitas beban tas"
+                aria-valuemin="0"
+                aria-valuemax="200"
+                aria-valuenow="0"
+              >
+                <div class="progress-fill" id="weight-bar" style="width: 0%;"></div>
+                <span class="progress-tick" style="left: 25%;" aria-hidden="true"></span>
+                <span class="progress-tick" style="left: 50%;" aria-hidden="true"></span>
+                <span class="progress-tick" style="left: 75%;" aria-hidden="true"></span>
+              </div>
+
+              <div class="weight-meta">
+                <span id="weight-sisa">Menghitung sisa kapasitas ruang tas...</span>
+                <span id="weight-status-label" class="weight-state-text">Normal</span>
+              </div>
             </div>
-            <div class="weight-readout" id="weight-value">0 / 200 WT</div>
-          </div>
-
-          <div
-            class="progress-track"
-            id="weight-progress"
-            role="progressbar"
-            aria-label="Persentase kapasitas beban tas"
-            aria-valuemin="0"
-            aria-valuemax="200"
-            aria-valuenow="0"
-          >
-            <div class="progress-fill" id="weight-bar" style="width: 0%;"></div>
-          </div>
-
-          <div class="weight-meta">
-            <span id="weight-sisa">Menghitung sisa kapasitas ruang tas...</span>
-            <span id="weight-status-label" class="weight-state-text">Normal</span>
           </div>
         </div>
       </section>
@@ -229,7 +248,8 @@
     </footer>
   </div>
 
+  <script src="svg_assets.js?v=1" defer></script>
   <script src="pubg_wasm.js?v=1" defer></script>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>
