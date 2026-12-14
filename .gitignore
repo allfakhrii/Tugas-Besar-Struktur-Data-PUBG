@@ -8,14 +8,36 @@ pubg_cli
 *.app
 *.dSYM/
 
-# File sementara hasil ekstraksi analisis PDF
+# File presentasi (PPT/PDF/HTML deck) & skrip generator lokal
+*.pptx
+*.ppt
+*.key
+*.pdf
+presentasi_pubg.html
+buat_ppt_presentasi.py
+
+# File sementara & catatan lokal
 pdf_pages/
 extracted_text.txt
+catatan.png
 
-# Konfigurasi & skill lokal AI agent (opsional dihapus dari repo tim)
+# Konfigurasi & skill lokal AI agent
 .agents/
+.agent/
+.claude/
+.cursor/
+.gemini/
+.codex/
 AGENTS.md
+CLAUDE.md
+GEMINI.md
 anti-slop/
+
+# Konfigurasi lokal Vercel & environment
+.vercel/
+node_modules/
+.env
+.env.*
 
 # File sistem OS & editor/IDE
 .DS_Store
@@ -29,7 +51,3 @@ anti-slop/
 # Cache Python
 __pycache__/
 *.pyc
-
-# Opsional: hilangkan tanda '#' di bawah jika PDF draf (5.4 MB) & catatan tidak ingin di-push
-# TUBES_STRUKDAT_PUBG.pdf
-# catatan.png
